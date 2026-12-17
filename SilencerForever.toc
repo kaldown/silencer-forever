@@ -27,3 +27,4 @@ Adapters\Probe.lua
 Core\Slash.lua
 UI\Diag.lua
 UI\Badge.lua
+UI\Window.lua

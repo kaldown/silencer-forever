@@ -12,6 +12,12 @@
 --   game.isShown(name), game.textOf(name) -- a named frame's shown state; its font strings' texts
 --   game.click(name, button), game.drag(name), game.hover(name), game.leave(name) -- its scripts
 --   game.dragTo                         -- where the next drag ends (point, relativeTo, relPoint, x, y)
+--   (click, drag, hover, leave also take a widget itself, for unnamed frames such as list rows)
+--   game.enter(name, text), game.escape(name) -- an edit box: set its text, press Enter; press Escape
+--   game.rows(boxName)                  -- the entries a scrolling list drew, in order
+--   game.rowButton(boxName, i, key)     -- row i of the list (key nil) or its child under that key
+--   game.scrollUp(boxName), game.scrollOffset(boxName) -- the list's scroll offset, in rows
+--   game.sounds                         -- every PlaySound sound kit id
 --   game.printed, game.invited, game.cvars, game.lockdown, game.active, game.players,
 --   game.tooltip, game.written, game.G (the addon's globals), game.ns
 --
@@ -61,6 +67,25 @@
 --   GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM") Blizzard_HouseEditor/Blizzard_HouseEditorTemplates.lua:299
 --   GameTooltip:AddLine(text, 1, 1, 1, true)     Blizzard_GarrisonUI/Mainline/Blizzard_GarrisonMissionUI.lua:1021
 --   OnClick(self, button, down)                  Blizzard_PTRFeedback/Blizzard_PTRFeedback_Frames.lua:850
+--   UI/Window.lua:
+--   PanelTemplates_SetNumTabs / SetTab / TabResize Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:542, 441, 477
+--     (SetTab stores frame.selectedTab :442; SetNumTabs stores frame.numTabs :543 and anchors tabs 2..n
+--     TOPLEFT to the previous tab's TOPRIGHT, 3, 0 :558-563)
+--   CreateDataProvider(tbl) copies tbl           Blizzard_SharedXML/DataProvider.lua:277-281, 13-20
+--   CreateScrollBoxListLinearView                Blizzard_SharedXML/Shared/Scroll/ScrollBoxLinearView.lua:246
+--   view:SetElementInitializer / SetElementExtent Blizzard_SharedXML/Shared/Scroll/ScrollBoxListView.lua:496, 677
+--   ScrollUtil.InitScrollBoxListWithScrollBar    Blizzard_SharedXML/Shared/Scroll/ScrollUtil.lua:137
+--   ScrollBoxConstants.RetainScrollPosition      Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:17
+--   scrollBox:SetDataProvider, ScrollToEnd, HasScrollableExtent, IsAtEnd
+--                                                Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:703, 300, 374;
+--                                                ScrollController.lua:164 (ScrollBoxBaseMixin, ScrollBox.lua:32)
+--   RAID_CLASS_COLORS (ColorMixin per token)     Blizzard_SharedXML/ClassColors.lua:1-25
+--   GetClassAtlas(className)                     Blizzard_SharedXML/SharedConstants.lua:44-46
+--   PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)    Blizzard_APIDocumentationGenerated/SoundDocumentation.lua:52;
+--                                                Blizzard_SharedXML/Mainline/SoundKitConstants.lua:38
+--   INVITE (a global string)                     Blizzard_GroupFinder/Mainline/LFGList.lua:101
+--   NORMAL_FONT_COLOR (client-made ColorMixin)   Blizzard_FrameXMLUtil/GameTimeUtil.lua:100
+--   GameFontNormal, GameFontDisable              Blizzard_Fonts_Shared/Shared/FontStyles.xml:50, 86
 
 local TOC = "SilencerForever.toc"
 local ADDON = "SilencerForever"
@@ -105,17 +130,29 @@ return function()
     --   Button: RegisterForClicks (SimpleButtonAPIDocumentation.lua:271)
     --   FontString: SetText, SetTextColor, GetStringWidth (SimpleFontStringAPIDocumentation.lua:664, 675, 339)
     --   Texture: SetTexture (SimpleTextureBaseAPIDocumentation.lua:604)
+    --   UI/Window.lua:
+    --   ScriptRegion: HookScript, SetShown (SimpleScriptRegionAPIDocumentation.lua:365, 725);
+    --   SetAllPoints (SimpleScriptRegionResizingAPIDocumentation.lua:111)
+    --   Frame: SetID, GetID (SimpleFrameAPIDocumentation.lua:1352, 495)
+    --   Button: SetText, GetText (SimpleButtonAPIDocumentation.lua:476, 217)
+    --   EditBox: SetAutoFocus, ClearFocus, HasFocus, SetText, GetText
+    --   (SimpleEditBoxAPIDocumentation.lua:616, 20, 408, 891, 335)
+    --   FontString: SetWordWrap, SetJustifyH (SimpleFontStringAPIDocumentation.lua:720, 560)
+    --   Texture: SetAtlas (SimpleTextureBaseAPIDocumentation.lua:368)
     game.methods = {
         ScriptRegion = { SetScript = true, Show = true, Hide = true, EnableMouse = true, IsShown = true,
             SetSize = true, SetPoint = true, ClearAllPoints = true, GetPoint = true, SetWidth = true,
-            SetHeight = true },
+            SetHeight = true, HookScript = true, SetShown = true, SetAllPoints = true },
         Frame = { RegisterEvent = true, SetFrameStrata = true, SetMovable = true, SetClampedToScreen = true,
             RegisterForDrag = true, StartMoving = true, StopMovingOrSizing = true, CreateTexture = true,
-            CreateFontString = true, SetDontSavePosition = true },
-        Button = { RegisterForClicks = true }, CheckButton = {}, EditBox = { HighlightText = true },
+            CreateFontString = true, SetDontSavePosition = true, SetID = true, GetID = true },
+        Button = { RegisterForClicks = true, SetText = true, GetText = true }, CheckButton = {},
+        EditBox = { HighlightText = true, SetAutoFocus = true, ClearFocus = true, HasFocus = true,
+            SetText = true, GetText = true },
         GameTooltip = { SetOwner = true, SetText = true, AddLine = true },
-        FontString = { SetText = true, SetTextColor = true, GetStringWidth = true },
-        Texture = { SetTexture = true }, EventFrame = {},
+        FontString = { SetText = true, SetTextColor = true, GetStringWidth = true, SetWordWrap = true,
+            SetJustifyH = true },
+        Texture = { SetTexture = true, SetAtlas = true }, EventFrame = {},
     }
     game.bases = {
         ScriptRegion = {},
@@ -134,15 +171,29 @@ return function()
     --   TooltipBorderedFrameTemplate: nothing the addon calls (TooltipBackdropTemplateMixin,
     --   Blizzard_SharedXML/SharedTooltipTemplates.xml:129, :111; a Button may inherit it, as
     --   Blizzard_GlueXML/Mainline/CharacterSelect/CharacterSelectTemplates.xml:6 does)
+    --   ButtonFrameTemplate: SetPortraitToAsset (PortraitFrameMixin, Blizzard_SharedXML/PortraitFrame.lua:47)
+    --   PanelTabButtonTemplate: a Button put into its parent's Tabs by the template itself
+    --   (parentArray="Tabs", Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:932)
+    --   TitleDragAreaTemplate: its own OnDragStart / OnDragStop move its parent
+    --   (Blizzard_SharedXML/SharedBasicControls.xml:181-195)
+    --   UIPanelButtonTemplate: a Button (Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:315)
+    --   InputBoxTemplate: an EditBox whose own OnEscapePressed clears the focus
+    --   (Blizzard_SharedXML/Shared/InputBox/InputBoxTemplates.xml:70, 4-11)
+    --   WowScrollBoxList: SetDataProvider, IsAtEnd, HasScrollableExtent, ScrollToEnd (ScrollBoxListMixin,
+    --   Blizzard_SharedXML/Shared/Scroll/ScrollTemplates.xml:4; ScrollBox.lua:703, ScrollController.lua:164,
+    --   ScrollBox.lua:374, 300)
     game.templates = {
-        ButtonFrameTemplate = { SetTitle = true },
+        ButtonFrameTemplate = { SetTitle = true, SetPortraitToAsset = true },
+        PanelTabButtonTemplate = {}, TitleDragAreaTemplate = {}, UIPanelButtonTemplate = {}, InputBoxTemplate = {},
+        WowScrollBoxList = { SetDataProvider = true, IsAtEnd = true, HasScrollableExtent = true, ScrollToEnd = true },
         ScrollingEditBoxTemplate = { SetText = true, SetFocus = true, GetEditBox = true, GetScrollBox = true,
             RegisterCallback = true },
         MinimalScrollBar = {},
         TooltipBorderedFrameTemplate = {},
     }
     -- Font objects CreateFontString may name (Blizzard_Fonts_Shared/Shared/FontStyles.xml:56, 92).
-    game.fontObjects = { GameFontNormalSmall = true, GameFontHighlightSmall = true }
+    game.fontObjects = { GameFontNormalSmall = true, GameFontHighlightSmall = true, GameFontNormal = true,
+        GameFontDisable = true }
     local function hasMethod(widgetType, key)
         local own = game.methods[widgetType]
         if not own then error("the fake has no widget type " .. tostring(widgetType), 3) end
@@ -265,6 +316,22 @@ return function()
         end
         this._color = { r, g, b }
     end
+    -- UI/Window.lua: hooks run after the script already set; shown state, ids, atlases, focus, text.
+    BEHAVIOUR.HookScript = function(this, which, fn)
+        local before = this._scripts[which]
+        this._scripts[which] = function(...)
+            if before then before(...) end
+            fn(...)
+        end
+    end
+    BEHAVIOUR.SetShown = function(this, shown) this._shown = shown and true or false end
+    BEHAVIOUR.SetID = function(this, id) this._id = id end
+    BEHAVIOUR.GetID = function(this) return rawget(this, "_id") or 0 end
+    BEHAVIOUR.SetAtlas = function(this, atlas) this._atlas = atlas end
+    BEHAVIOUR.ClearFocus = function(this) this._focus = false end
+    BEHAVIOUR.HasFocus = function(this) return rawget(this, "_focus") == true end
+    BEHAVIOUR.GetText = function(this) return rawget(this, "_text") end
+
     -- A stand-in measure: 6 units per character.
     BEHAVIOUR.GetStringWidth = function(this) return 6 * #(this._text or "") end
 
@@ -399,18 +466,129 @@ return function()
             if scrollBox == nil or scrollBar == nil then error("RegisterScrollBoxWithScrollBar(box, bar)", 2) end
             game.scrollPairs[#game.scrollPairs + 1] = { scrollBox, scrollBar }
         end,
+        InitScrollBoxListWithScrollBar = function(scrollBox, scrollBar, view)
+            if scrollBox == nil or scrollBar == nil or view == nil then
+                error("InitScrollBoxListWithScrollBar(box, bar, view)", 2)
+            end
+            if not view.extent then error("Failed to assign an explicit element extent", 2) end
+            scrollBox._view, scrollBox._pool, scrollBox._elements, scrollBox._offset = view, {}, {}, 0
+            scrollBox._drawn = {}
+        end,
     }
     G.SlashCmdList = {}
+
+    -- Tabs (SharedUIPanelTemplates.lua:441-563).
+    G.PanelTemplates_SetNumTabs = function(frame, numTabs)
+        local tabs = rawget(frame, "Tabs")
+        if not tabs or #tabs < numTabs then error("PanelTemplates_SetNumTabs: frame has fewer tabs", 2) end
+        frame.numTabs = numTabs
+        for i = 2, numTabs do tabs[i]:SetPoint("TOPLEFT", tabs[i - 1], "TOPRIGHT", 3, 0) end
+    end
+    G.PanelTemplates_SetTab = function(frame, id)
+        if type(id) ~= "number" then error("PanelTemplates_SetTab(frame, id)", 2) end
+        frame.selectedTab = id
+    end
+    game.tabResized = {}
+    G.PanelTemplates_TabResize = function(tab, padding)
+        if type(tab) ~= "table" then error("PanelTemplates_TabResize(tab, padding)", 2) end
+        game.tabResized[#game.tabResized + 1] = { tab, padding }
+    end
+    game.sounds = {}
+    G.PlaySound = function(id)
+        if type(id) ~= "number" then error("PlaySound(soundKitID)", 2) end
+        game.sounds[#game.sounds + 1] = id
+    end
+    G.SOUNDKIT = { IG_CHARACTER_INFO_TAB = 841 }
+    G.INVITE = "Invite"
+    G.GetClassAtlas = function(className) return ("classicon-%s"):format(className) end
+
+    -- Scrolling lists. A provider copies the table it is made from. Setting one draws every element
+    -- through the view's initializer, in order, on pooled row widgets (a later draw reuses the same
+    -- widgets, hides the rest). The scroll offset is counted in rows: game.rowsInView rows fit, so the
+    -- offset runs from 0 to #elements - rowsInView. HasScrollableExtent is true when there is such a
+    -- range; IsAtEnd only when there is one and the offset is at its end (a list that does not
+    -- scroll is not "at the end", as the game's percentage need not be 1 then - the reason the window
+    -- asks both). The model of the owner's fake (Trader/tests/fake_game.lua:1185-1263), simplified.
+    game.rowsInView = 10
+    G.CreateDataProvider = function(tbl)
+        local elements = {}
+        for i, v in ipairs(tbl or {}) do elements[i] = v end
+        return { elements = elements, Insert = function(self, ...)
+            for i = 1, select("#", ...) do self.elements[#self.elements + 1] = (select(i, ...)) end
+        end }
+    end
+    G.CreateScrollBoxListLinearView = function()
+        return {
+            SetElementExtent = function(self, extent)
+                if type(extent) ~= "number" then error("SetElementExtent(extent)", 2) end
+                self.extent = extent
+            end,
+            SetElementInitializer = function(self, kind, init)
+                if kind ~= "Button" and kind ~= "Frame" then error("the fake's view makes only Button or Frame rows", 2) end
+                self.kind, self.init = kind, init
+            end,
+        }
+    end
+    G.ScrollBoxConstants = { RetainScrollPosition = true, DiscardScrollPosition = false }
+    local function range(box) return math.max(0, #box._elements - game.rowsInView) end
+    local function draw(box)
+        box._offset = math.min(math.max(0, box._offset), range(box))
+        local view = box._view
+        for _, row in ipairs(box._pool) do row._shown = false end
+        local drawn = {}
+        for i, element in ipairs(box._elements) do
+            local row = box._pool[i]
+            if not row then
+                row = newWidget(box._label .. ".row" .. i, view.kind)
+                box._pool[i] = row
+            end
+            row._shown = true
+            view.init(row, element)
+            drawn[i] = element
+        end
+        box._drawn = drawn
+    end
+    BEHAVIOUR.SetDataProvider = function(this, provider, retain)
+        if not rawget(this, "_view") then error("SetDataProvider before InitScrollBoxListWithScrollBar", 3) end
+        this._elements = provider.elements
+        if not retain then this._offset = 0 end
+        draw(this)
+    end
+    BEHAVIOUR.ScrollToEnd = function(this)
+        this._offset = range(this)
+        draw(this)
+    end
+    BEHAVIOUR.HasScrollableExtent = function(this) return range(this) > 0 end
+    BEHAVIOUR.IsAtEnd = function(this) return range(this) > 0 and this._offset >= range(this) end
     local function color(r, g, b)
         return { r = r, g = g, b = b, GetRGB = function(self) return self.r, self.g, self.b end }
     end
     G.GREEN_FONT_COLOR = color(0.1, 1, 0.1)
     G.YELLOW_FONT_COLOR = color(1, 1, 0)
+    G.NORMAL_FONT_COLOR = color(1, 0.82, 0)
+    -- The client fills it from C_ClassColor (ClassColors.lua:1-25); these numbers are the fake's own.
+    G.RAID_CLASS_COLORS = {}
+    for token, rgb in pairs({ WARRIOR = { 0.78, 0.61, 0.43 }, MAGE = { 0.25, 0.78, 0.92 },
+        ROGUE = { 1, 0.96, 0.41 }, DRUID = { 1, 0.49, 0.04 }, HUNTER = { 0.67, 0.83, 0.45 },
+        SHAMAN = { 0, 0.44, 0.87 }, PRIEST = { 1, 1, 1 }, WARLOCK = { 0.53, 0.53, 0.93 },
+        PALADIN = { 0.96, 0.55, 0.73 } }) do
+        G.RAID_CLASS_COLORS[token] = color(rgb[1], rgb[2], rgb[3])
+    end
 
     G.CreateFrame = function(frameType, name, parent, template)
         local frame = newWidget(name or frameType, frameType, template)
         frame._parent, frame._template = parent, template
         frames[#frames + 1] = frame
+        if template == "PanelTabButtonTemplate" then           -- parentArray="Tabs"
+            local tabs = rawget(parent, "Tabs") or {}
+            rawset(parent, "Tabs", tabs)
+            tabs[#tabs + 1] = frame
+        elseif template == "TitleDragAreaTemplate" then        -- the template's own scripts
+            frame._scripts.OnDragStart = function() parent.moving = true; parent:StartMoving() end
+            frame._scripts.OnDragStop = function() parent.moving = nil; parent:StopMovingOrSizing() end
+        elseif template == "InputBoxTemplate" then             -- EditBox_ClearFocus
+            frame._scripts.OnEscapePressed = function(self) self:ClearFocus() end
+        end
         if name then                                  -- the client sets it, not the addon's code
             if name:sub(1, #"SilencerForever") ~= "SilencerForever" then
                 error("CreateFrame: global frame name " .. name .. " is not SilencerForever...", 2)
@@ -533,8 +711,9 @@ return function()
         handler(text, nil)
     end
 
-    -- A named frame (G[name]); raises when there is none.
+    -- A named frame (G[name]), or a widget given itself; raises when there is none.
     local function named(name)
+        if type(name) == "table" then return name end
         local f = rawget(G, name)
         if not f then error("no frame named " .. tostring(name), 3) end
         return f
@@ -558,6 +737,28 @@ return function()
     end
     function game.hover(name) script(named(name), "OnEnter", true) end
     function game.leave(name) script(named(name), "OnLeave", true) end
+    function game.enter(name, text)
+        local box = named(name)
+        box._text = text
+        script(box, "OnEnterPressed")
+    end
+    function game.escape(name) script(named(name), "OnEscapePressed") end
+
+    -- Scrolling lists (above).
+    function game.rows(name) return rawget(named(name), "_drawn") or {} end
+    function game.rowButton(name, index, key)
+        local row = named(name)._pool[index]
+        if not row then error("list " .. tostring(name) .. " has no row " .. tostring(index), 2) end
+        if key == nil then return row end
+        local child = rawget(row, key)
+        if child == nil then error("row " .. index .. " has no " .. tostring(key), 2) end
+        return child
+    end
+    function game.scrollOffset(name) return named(name)._offset end
+    function game.scrollUp(name)
+        local box = named(name)
+        box._offset = math.max(0, box._offset - 1)
+    end
 
     -- Helpers for tests.
     function game.printedHas(fragment)
