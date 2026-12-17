@@ -54,18 +54,29 @@ end
 function Text.Help()
     return {
         "Commands:",
-        "/sil - toggle the window",
-        "/sil on - turn the filter on",
-        "/sil off - turn the filter off",
-        "/sil match <word> - set the match word (keyword <word> works too)",
-        "/sil words add <word> - add a blocked word",
-        "/sil words remove <word> - remove a blocked word",
-        "/sil words list - show the blocked words",
-        "/sil words clear - remove all blocked words",
-        "/sil block - show the blocked classes",
-        "/sil status - show the status",
-        "/sil clear - empty the lists",
-        "/sil diag - show diagnostics",
+        "  /sil - Toggle window",
+        "  /sil on - Enable filter",
+        "  /sil off - Disable filter",
+        "  /sil match <word> - Set match word",
+        "  /sil keyword <word> - Set match word (alias)",
+        "  /sil words add <word> - Add a blocked word",
+        "  /sil words remove <word> - Remove a blocked word",
+        "  /sil words list - Show blocked words",
+        "  /sil words clear - Clear blocked words",
+        "  /sil block - Show blocked classes",
+        "  /sil status - Show status",
+        "  /sil clear - Clear queues",
+        "  /sil diag - Show diagnostics",
+    }
+end
+
+function Text.WordsHelp()
+    return {
+        "Words commands:",
+        "  /sil words add <word>",
+        "  /sil words remove <word>",
+        "  /sil words list",
+        "  /sil words clear",
     }
 end
 

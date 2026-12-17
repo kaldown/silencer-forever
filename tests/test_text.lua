@@ -20,7 +20,16 @@ test("Text: tooltip lines", function()
     eq(has(o, T.TabNotice()), false)
 end)
 test("Text: help has one line per command", function()
-    eq(#T.Help() >= 11, true)
+    local h = T.Help()
+    eq(h[1], "Commands:")
+    for _, want in ipairs({ "/sil - ", "/sil on ", "/sil off ", "/sil match <word>", "/sil keyword <word>",
+        "/sil words add <word>", "/sil words remove <word>", "/sil words list", "/sil words clear",
+        "/sil block ", "/sil status ", "/sil clear ", "/sil diag " }) do
+        local found = false
+        for _, l in ipairs(h) do if l:find(want, 1, true) then found = true end end
+        eq(found, true, "help line for " .. want)
+    end
+    eq(#T.WordsHelp(), 5)
 end)
 test("Text: ASCII and no pipe outside PREFIX", function()
     local out = {}
@@ -36,7 +45,7 @@ test("Text: ASCII and no pipe outside PREFIX", function()
     for _, l in ipairs({ "matched", "silenced", "blocked" }) do
         add(T.TabTitle(l, 4)); add(T.Empty(l, true, "inv")); add(T.Empty(l, false, "inv"))
     end
-    add(T.Help()); add(T.WordAdded("x")); add(T.WordRemoved("x")); add(T.WordNotFound("x"))
+    add(T.Help()); add(T.WordsHelp()); add(T.WordAdded("x")); add(T.WordRemoved("x")); add(T.WordNotFound("x"))
     add(T.WordDuplicate("x")); add(T.WordIsKeyword("x")); add(T.WordsCleared())
     add(T.WordsList(w)); add(T.WordsList({})); add(T.BlockedClasses({ "Mage", "Priest" })); add(T.BlockedClasses({}))
     add(T.ListsCleared()); add(T.NotInCombat())
