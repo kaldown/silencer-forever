@@ -21,3 +21,6 @@ Logic\Lock.lua
 Logic\Intake.lua
 Logic\Command.lua
 Logic\Text.lua
+Core\Init.lua
+Adapters\Chat.lua
+Core\Slash.lua
