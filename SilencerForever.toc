@@ -15,3 +15,4 @@ Logic\Signal.lua
 Logic\Names.lua
 Logic\Match.lua
 Logic\Router.lua
+Logic\Lists.lua
