@@ -16,3 +16,4 @@ Logic\Names.lua
 Logic\Match.lua
 Logic\Router.lua
 Logic\Lists.lua
+Logic\Settings.lua
