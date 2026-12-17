@@ -86,6 +86,16 @@
 --   INVITE (a global string)                     Blizzard_GroupFinder/Mainline/LFGList.lua:101
 --   NORMAL_FONT_COLOR (client-made ColorMixin)   Blizzard_FrameXMLUtil/GameTimeUtil.lua:100
 --   GameFontNormal, GameFontDisable              Blizzard_Fonts_Shared/Shared/FontStyles.xml:50, 86
+--   UI/Options.lua:
+--   LOCALIZED_CLASS_NAMES_MALE = LocalizedClassList(false)
+--                                                Blizzard_FrameXMLBase/Constants.lua:37, loaded for the
+--                                                mainline game types (Blizzard_FrameXMLBase.toc:18), camelot
+--                                                among them (the [AllowLoadGameType mainline] shims load on
+--                                                Forever, Blizzard_Deprecated/Blizzard_Deprecated.toc:6-9)
+--   DISABLED_FONT_COLOR (client-made ColorMixin) Blizzard_Menu/MenuTemplates.lua:466, 995
+--   GameFontHighlight                            Blizzard_Fonts_Shared/Shared/FontStyles.xml:62
+--   a CheckButton's click toggles its checked state before OnClick (its OnClick reads the new state,
+--   Blizzard_HousingHouseSettings/Blizzard_HousingHouseSettings.lua:288-289); a disabled button gets no OnClick
 
 local TOC = "SilencerForever.toc"
 local ADDON = "SilencerForever"
@@ -139,6 +149,12 @@ return function()
     --   (SimpleEditBoxAPIDocumentation.lua:616, 20, 408, 891, 335)
     --   FontString: SetWordWrap, SetJustifyH (SimpleFontStringAPIDocumentation.lua:720, 560)
     --   Texture: SetAtlas (SimpleTextureBaseAPIDocumentation.lua:368)
+    --   UI/Options.lua:
+    --   CheckButton: SetChecked, GetChecked (SimpleCheckboxAPIDocumentation.lua:49, 10)
+    --   Button: SetEnabled, IsEnabled (SimpleButtonAPIDocumentation.lua:336, 257)
+    --   GameTooltip: IsOwned (Blizzard_CooldownViewer/CooldownViewer.lua:278)
+    --   Texture: SetDesaturated (SimpleTextureBaseAPIDocumentation.lua:417); SetVertexColor is a
+    --   Region method (SimpleRegionAPIDocumentation.lua:191), which the fake has only on Texture
     game.methods = {
         ScriptRegion = { SetScript = true, Show = true, Hide = true, EnableMouse = true, IsShown = true,
             SetSize = true, SetPoint = true, ClearAllPoints = true, GetPoint = true, SetWidth = true,
@@ -146,13 +162,15 @@ return function()
         Frame = { RegisterEvent = true, SetFrameStrata = true, SetMovable = true, SetClampedToScreen = true,
             RegisterForDrag = true, StartMoving = true, StopMovingOrSizing = true, CreateTexture = true,
             CreateFontString = true, SetDontSavePosition = true, SetID = true, GetID = true },
-        Button = { RegisterForClicks = true, SetText = true, GetText = true }, CheckButton = {},
+        Button = { RegisterForClicks = true, SetText = true, GetText = true, SetEnabled = true, IsEnabled = true },
+        CheckButton = { SetChecked = true, GetChecked = true },
         EditBox = { HighlightText = true, SetAutoFocus = true, ClearFocus = true, HasFocus = true,
             SetText = true, GetText = true },
-        GameTooltip = { SetOwner = true, SetText = true, AddLine = true },
+        GameTooltip = { SetOwner = true, SetText = true, AddLine = true, IsOwned = true },
         FontString = { SetText = true, SetTextColor = true, GetStringWidth = true, SetWordWrap = true,
             SetJustifyH = true },
-        Texture = { SetTexture = true, SetAtlas = true }, EventFrame = {},
+        Texture = { SetTexture = true, SetAtlas = true, SetDesaturated = true, SetVertexColor = true },
+        EventFrame = {},
     }
     game.bases = {
         ScriptRegion = {},
@@ -182,6 +200,8 @@ return function()
     --   WowScrollBoxList: SetDataProvider, IsAtEnd, HasScrollableExtent, ScrollToEnd (ScrollBoxListMixin,
     --   Blizzard_SharedXML/Shared/Scroll/ScrollTemplates.xml:4; ScrollBox.lua:703, ScrollController.lua:164,
     --   ScrollBox.lua:374, 300)
+    --   UICheckButtonTemplate: a CheckButton with its label FontString under the parentKey Text
+    --   (Blizzard_SharedXML/Shared/Button/CheckButtonTemplates.xml:50-64)
     game.templates = {
         ButtonFrameTemplate = { SetTitle = true, SetPortraitToAsset = true },
         PanelTabButtonTemplate = {}, TitleDragAreaTemplate = {}, UIPanelButtonTemplate = {}, InputBoxTemplate = {},
@@ -190,10 +210,11 @@ return function()
             RegisterCallback = true },
         MinimalScrollBar = {},
         TooltipBorderedFrameTemplate = {},
+        UICheckButtonTemplate = {},
     }
     -- Font objects CreateFontString may name (Blizzard_Fonts_Shared/Shared/FontStyles.xml:56, 92).
     game.fontObjects = { GameFontNormalSmall = true, GameFontHighlightSmall = true, GameFontNormal = true,
-        GameFontDisable = true }
+        GameFontDisable = true, GameFontHighlight = true }
     local function hasMethod(widgetType, key)
         local own = game.methods[widgetType]
         if not own then error("the fake has no widget type " .. tostring(widgetType), 3) end
@@ -331,6 +352,18 @@ return function()
     BEHAVIOUR.ClearFocus = function(this) this._focus = false end
     BEHAVIOUR.HasFocus = function(this) return rawget(this, "_focus") == true end
     BEHAVIOUR.GetText = function(this) return rawget(this, "_text") end
+    -- UI/Options.lua: checked and enabled states; desaturation and vertex colour.
+    BEHAVIOUR.SetChecked = function(this, checked) this._checked = checked and true or false end
+    BEHAVIOUR.GetChecked = function(this) return rawget(this, "_checked") == true end
+    BEHAVIOUR.SetEnabled = function(this, enabled) this._enabled = enabled and true or false end
+    BEHAVIOUR.IsEnabled = function(this) return rawget(this, "_enabled") ~= false end
+    BEHAVIOUR.SetDesaturated = function(this, desaturated) this._desaturated = desaturated and true or false end
+    BEHAVIOUR.SetVertexColor = function(this, r, g, b)
+        if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then
+            error("SetVertexColor(r, g, b)", 3)
+        end
+        this._vertex = { r, g, b }
+    end
 
     -- A stand-in measure: 6 units per character.
     BEHAVIOUR.GetStringWidth = function(this) return 6 * #(this._text or "") end
@@ -566,6 +599,10 @@ return function()
     G.GREEN_FONT_COLOR = color(0.1, 1, 0.1)
     G.YELLOW_FONT_COLOR = color(1, 1, 0)
     G.NORMAL_FONT_COLOR = color(1, 0.82, 0)
+    G.DISABLED_FONT_COLOR = color(0.5, 0.5, 0.5)
+    -- The client fills it from LocalizedClassList(false); the names are the fake's own.
+    G.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Warrior", PALADIN = "Paladin", PRIEST = "Priest",
+        SHAMAN = "Shaman", DRUID = "Druid", ROGUE = "Rogue", MAGE = "Mage", WARLOCK = "Warlock", HUNTER = "Hunter" }
     -- The client fills it from C_ClassColor (ClassColors.lua:1-25); these numbers are the fake's own.
     G.RAID_CLASS_COLORS = {}
     for token, rgb in pairs({ WARRIOR = { 0.78, 0.61, 0.43 }, MAGE = { 0.25, 0.78, 0.92 },
@@ -588,6 +625,10 @@ return function()
             frame._scripts.OnDragStop = function() parent.moving = nil; parent:StopMovingOrSizing() end
         elseif template == "InputBoxTemplate" then             -- EditBox_ClearFocus
             frame._scripts.OnEscapePressed = function(self) self:ClearFocus() end
+        elseif template == "UICheckButtonTemplate" then        -- its label, parentKey="Text"
+            local text = newWidget((name or frameType) .. ".Text", "FontString")
+            frame.Text = text
+            frame._fontStrings[#frame._fontStrings + 1] = text
         end
         if name then                                  -- the client sets it, not the addon's code
             if name:sub(1, #"SilencerForever") ~= "SilencerForever" then
@@ -609,6 +650,9 @@ return function()
     end
     BEHAVIOUR.SetText = function(this, text)
         if this == tooltip then game.tooltip.lines = { text } else this._text = text end
+    end
+    BEHAVIOUR.IsOwned = function(this, owner)
+        return this == tooltip and game.tooltip.shown and game.tooltip.owner == owner
     end
     BEHAVIOUR.AddLine = function(this, text)
         if this == tooltip then game.tooltip.lines[#game.tooltip.lines + 1] = text end
@@ -729,7 +773,13 @@ return function()
         local fn = f._scripts[which]
         if fn then fn(f, ...) end
     end
-    function game.click(name, button) script(named(name), "OnClick", button or "LeftButton", false) end
+    -- A disabled button gets no click; a check button flips its checked state before its OnClick.
+    function game.click(name, button)
+        local f = named(name)
+        if rawget(f, "_enabled") == false then return end
+        if f._type == "CheckButton" then f._checked = not (rawget(f, "_checked") == true) end
+        script(f, "OnClick", button or "LeftButton", false)
+    end
     function game.drag(name)
         local f = named(name)
         script(f, "OnDragStart", "LeftButton")

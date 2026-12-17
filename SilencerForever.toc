@@ -28,3 +28,4 @@ Core\Slash.lua
 UI\Diag.lua
 UI\Badge.lua
 UI\Window.lua
+UI\Options.lua
