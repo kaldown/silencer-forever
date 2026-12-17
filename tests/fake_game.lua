@@ -100,7 +100,8 @@ return function()
     --   UI/Badge.lua:
     --   ScriptRegion: ClearAllPoints, GetPoint, SetWidth, SetHeight
     --   (SimpleScriptRegionResizingAPIDocumentation.lua:22, 65, 175, 124)
-    --   Frame: CreateTexture, CreateFontString (SimpleFrameAPIDocumentation.lua:131, 78)
+    --   Frame: CreateTexture, CreateFontString (SimpleFrameAPIDocumentation.lua:131, 78);
+    --   SetDontSavePosition (SimpleFrameAPIDocumentation.lua:1228)
     --   Button: RegisterForClicks (SimpleButtonAPIDocumentation.lua:271)
     --   FontString: SetText, SetTextColor, GetStringWidth (SimpleFontStringAPIDocumentation.lua:664, 675, 339)
     --   Texture: SetTexture (SimpleTextureBaseAPIDocumentation.lua:604)
@@ -110,7 +111,7 @@ return function()
             SetHeight = true },
         Frame = { RegisterEvent = true, SetFrameStrata = true, SetMovable = true, SetClampedToScreen = true,
             RegisterForDrag = true, StartMoving = true, StopMovingOrSizing = true, CreateTexture = true,
-            CreateFontString = true },
+            CreateFontString = true, SetDontSavePosition = true },
         Button = { RegisterForClicks = true }, CheckButton = {}, EditBox = { HighlightText = true },
         GameTooltip = { SetOwner = true, SetText = true, AddLine = true },
         FontString = { SetText = true, SetTextColor = true, GetStringWidth = true },

@@ -30,6 +30,7 @@ test("badge: built at login from the tooltip border, hidden while the filter is 
     eq(f._movable, true, "movable")
     eq(f._last.EnableMouse[1], true, "mouse")
     eq(f._last.SetClampedToScreen[1], true, "clamped")
+    eq(f._last.SetDontSavePosition[1], true, "no layout-cache position")
     eq(f._last.RegisterForClicks[1], "LeftButtonUp", "left")
     eq(f._last.RegisterForClicks[2], "RightButtonUp", "right")
     eq(f._last.RegisterForDrag[1], "LeftButton", "drag")

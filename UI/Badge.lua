@@ -34,6 +34,8 @@ end
 
 local function build()
     badge = CreateFrame("Button", BADGE_NAME, UIParent, "TooltipBorderedFrameTemplate")
+    -- ns.db.badge is the only store of its place: the client's layout cache must not keep a second one.
+    badge:SetDontSavePosition(true)
     badge:SetFrameStrata("MEDIUM")
     badge:SetMovable(true)
     badge:EnableMouse(true)
