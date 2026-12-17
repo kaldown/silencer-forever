@@ -19,7 +19,7 @@ local function count(t) local n = 0; for _ in pairs(t) do n = n + 1 end; return 
 
 test("wiring: first start, no saved table: off, no filter, nothing printed", function()
     local game = started()
-    eq(rawget(game.G, "SilencerForeverDB").enabled, false, "enabled")
+    eq(game.G.SilencerForeverDB.enabled, false, "enabled")
     eq(game.filterCount(), 0, "filters")
     eq(#game.printed, 0, "printed")
 end)
@@ -125,7 +125,7 @@ test("wiring: /sil off unregisters, empties the lists, prints OFF", function()
     eq(game.filterCount(), 0, "filters")
     eq(ns.lists:Count("matched"), 0, "matched")
     eq(game.printedHas("Filter OFF - all whispers flowing normally"), true, "off line")
-    eq(rawget(game.G, "SilencerForeverDB").enabled, false, "saved")
+    eq(game.G.SilencerForeverDB.enabled, false, "saved")
     eq(game.whisper("inv", "A-B", 2, "G1")[1], false, "no filter")
     eq(ns.lists:Count("matched"), 0, "nothing recorded")
 end)
@@ -360,8 +360,8 @@ test("wiring: the globals the addon writes are only the allowed ones", function(
         end
     end
     for name in pairs(allowed) do eq(game.written[name], true, name) end
-    eq(rawget(game.G, "SLASH_SILENCERFOREVER1"), "/silencer")
-    eq(rawget(game.G, "SLASH_SILENCERFOREVER2"), "/sil")
+    eq(game.G.SLASH_SILENCERFOREVER1, "/silencer")
+    eq(game.G.SLASH_SILENCERFOREVER2, "/sil")
     eq(type(game.G.SlashCmdList.SILENCERFOREVER), "function")
     eq(count(game.G.SlashCmdList), 1)
 end)
@@ -375,6 +375,51 @@ test("wiring: the fake's traps raise", function()
     eq(pcall(function() frame:SetPoint("CENTER") end), false, "Set* not allowed yet")
     eq(pcall(function() frame:EnableMouse(true) end), false, "unknown method")
     eq(pcall(function() game.G.pcall(print) end), false, "no pcall for the addon")
+    eq(pcall(game.G.CreateFrame, "NoSuchType"), false, "unknown widget type")
+    eq(pcall(game.G.CreateFrame, "Frame", "OtherAddonFrame"), false, "frame name outside the addon")
+end)
+
+test("wiring: a method of another widget type raises on a Frame", function()
+    local game = newGame()
+    local frame = game.G.CreateFrame("Frame")
+    local ok, err = pcall(function() frame:SetText("x") end)
+    eq(ok, false, "SetText on a Frame")
+    eq(tostring(err):find("allow-list for Frame", 1, true) ~= nil, true, "message: " .. tostring(err))
+    eq(pcall(function() frame:AddLine("x") end), false, "AddLine on a Frame")
+    eq(pcall(function() frame:SetOwner(frame, "ANCHOR_LEFT") end), false, "SetOwner on a Frame")
+    -- The same methods on the tooltip, and the base methods on a Frame, are fine.
+    game.G.GameTooltip:SetOwner(frame, "ANCHOR_LEFT")
+    game.G.GameTooltip:SetText("x")
+    frame:Show(); frame:Hide(); frame:RegisterEvent("PLAYER_LOGIN"); frame:SetScript("OnEvent", nil)
+end)
+
+test("wiring: writing a global the addon may not write raises", function()
+    -- At load: an addon file that writes an unknown global.
+    local game = newGame()
+    game.load()
+    local ok, err = pcall(game.run, "oops = 1")
+    eq(ok, false, "unknown write at load")
+    eq(tostring(err):find("writes the global oops", 1, true) ~= nil, true, "message: " .. tostring(err))
+    eq(game.written.oops, nil, "not recorded")
+
+    -- At run time, through a slash verb: a function made in the addon's environment.
+    game.fire("ADDON_LOADED", "SilencerForever")
+    game.run("local _, ns = ...; ns.ShowDiag = function() leaked = true end")
+    eq(pcall(game.slash, "diag"), false, "unknown write through /sil diag")
+
+    -- Overwriting one of the fake's own names.
+    eq(pcall(game.run, "print = function() end"), false, "print")
+    eq(pcall(game.run, "GetCVar = nil"), false, "GetCVar")
+    eq(pcall(game.run, "SlashCmdList = {}"), false, "SlashCmdList")
+    eq(game.defined.print ~= nil, true, "print kept")
+
+    -- An allowed write is recorded even when the client set the name first.
+    game = newGame()
+    game.setSaved({ enabled = true })
+    game.load()
+    game.fire("ADDON_LOADED", "SilencerForever")
+    eq(game.written.SilencerForeverDB, true, "saved table write recorded")
+    eq(game.G.SilencerForeverDB.enabled, true)
 end)
 
 test("wiring: a restriction event before ADDON_LOADED does not raise", function()

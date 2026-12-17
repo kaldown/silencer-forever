@@ -10,9 +10,10 @@
 --   game.tooltip, game.written, game.G (the addon's globals), game.ns
 --
 -- Three traps (see the plan's Global Constraints): reading a global the fake does not define
--- raises; calling a widget method not in game.methods raises; every global the addon writes is
--- recorded in game.written. Addon files run with game.G as their environment (setfenv), so the
--- test runner's own globals stay untouched. Sources for every name, Blizzard's UI source for
+-- raises; calling a widget method not in its type's list (game.methods, game.bases) raises;
+-- writing a global the addon may not write raises, and the allowed writes are recorded in
+-- game.written. Addon files run with game.G, an empty proxy over the fake's definitions
+-- (game.defined), as their environment, so the test runner's own globals stay untouched. Sources for every name, Blizzard's UI source for
 -- build 1.60.1.70938 (Interface/AddOns/):
 --   ChatFrameUtil.Add/RemoveMessageEventFilter   Blizzard_ChatFrameBase/Shared/ChatFrameFilters.lua:202-210
 --   filter call (chatFrame, event, arg1..arg14)  Blizzard_ChatFrameBase/Mainline/ChatFrameOverrides.lua:323-324
@@ -35,6 +36,14 @@
 local TOC = "SilencerForever.toc"
 local ADDON = "SilencerForever"
 
+-- Globals the addon may write (the plan's Global Constraints). SlashCmdList.SILENCERFOREVER is a
+-- field write, and a named frame is set by CreateFrame itself.
+local ALLOWED_WRITES = {
+    SilencerForeverDB = true, SLASH_SILENCERFOREVER1 = true, SLASH_SILENCERFOREVER2 = true,
+    SilencerForever_OnCompartmentClick = true, SilencerForever_OnCompartmentEnter = true,
+    SilencerForever_OnCompartmentLeave = true,
+}
+
 -- Globals the addon may read while they are unset.
 local function allowedUnset(key)
     return key == "SilencerForeverDB" or (type(key) == "string" and key:match("^SLASH_") ~= nil)
@@ -46,13 +55,34 @@ return function()
         active = {}, players = {}, written = {}, calls = {},
         tooltip = { owner = nil, anchor = nil, lines = {}, shown = false },
     }
-    -- Widget methods the addon may call. Each name is checked in Blizzard's source (header above).
-    -- Core/Init.lua: RegisterEvent, SetScript (its event frame). GameTooltip: SetOwner, SetText,
-    -- AddLine, Show, Hide.
+    -- Widget methods the addon may call, per widget type. A type also has the methods of the
+    -- types in game.bases[type]. Each name is checked in Blizzard's source (header above); a later
+    -- task adds a name to the type that really has it, never to every type.
+    --   ScriptRegion: SetScript, Show, Hide (SimpleScriptRegionAPIDocumentation.lua:712, 751, 357)
+    --   Frame: RegisterEvent (SimpleFrameAPIDocumentation.lua:1019) - Core/Init.lua's event frame
+    --   GameTooltip: SetOwner, SetText, AddLine (Blizzard_Minimap/Mainline/AddonCompartment.lua:63,
+    --   Minimap.lua:301, 106) - the compartment tooltip
     game.methods = {
-        RegisterEvent = true, SetScript = true,
-        SetOwner = true, SetText = true, AddLine = true, Show = true, Hide = true,
+        ScriptRegion = { SetScript = true, Show = true, Hide = true },
+        Frame = { RegisterEvent = true },
+        Button = {}, CheckButton = {}, EditBox = {}, GameTooltip = { SetOwner = true, SetText = true, AddLine = true },
+        FontString = {}, Texture = {},
     }
+    game.bases = {
+        ScriptRegion = {},
+        Frame = { "ScriptRegion" },
+        Button = { "Frame" }, CheckButton = { "Button" }, EditBox = { "Frame" }, GameTooltip = { "Frame" },
+        FontString = { "ScriptRegion" }, Texture = { "ScriptRegion" },
+    }
+    local function hasMethod(widgetType, key)
+        local own = game.methods[widgetType]
+        if not own then error("the fake has no widget type " .. tostring(widgetType), 3) end
+        if own[key] then return true end
+        for _, base in ipairs(game.bases[widgetType] or {}) do
+            if hasMethod(base, key) then return true end
+        end
+        return false
+    end
 
     local frames = {}          -- every frame CreateFrame made, in order
     local timers = {}          -- queued C_Timer.After callbacks
@@ -66,15 +96,17 @@ return function()
     }
 
     -- The owner's widget rule (Trader/tests/fake_game.lua:346-370), with one change: a method
-    -- not in game.methods raises.
+    -- not in the widget type's allow-list raises. A parentKey child is taken to be a Frame until a
+    -- task that builds templates says otherwise.
     local newWidget
-    newWidget = function(label)
-        local widget = { _label = label, _events = {}, _scripts = {}, _shown = true, _last = {} }
+    newWidget = function(label, widgetType)
+        hasMethod(widgetType, "")                       -- raises for a type the fake does not have
+        local widget = { _label = label, _type = widgetType, _events = {}, _scripts = {}, _shown = true, _last = {} }
         return setmetatable(widget, {
             __index = function(self, key)
                 if type(key) == "string" and key:match("^%l") then return nil end
                 local value
-                if game.methods[key] then
+                if type(key) == "string" and hasMethod(widgetType, key) then
                     value = function(this, ...)
                         game.calls[#game.calls + 1] = { label, key, ... }
                         this._last[key] = { n = select("#", ...), ... }
@@ -83,13 +115,15 @@ return function()
                     end
                 elseif type(key) == "string" and key:match("^%u") and not key:match("^Set")
                     and not key:match("^Get") then
-                    value = newWidget(label .. "." .. key)          -- a child by parentKey
+                    value = newWidget(label .. "." .. key, "Frame")    -- a child by parentKey
                     -- Calling a child as a method is a method the fake does not know.
                     getmetatable(value).__call = function()
-                        error("widget method " .. key .. " is not in the fake's allow-list", 2)
+                        error("widget method " .. key .. " is not in the fake's allow-list for "
+                            .. widgetType, 2)
                     end
                 else
-                    error("widget method " .. tostring(key) .. " is not in the fake's allow-list", 2)
+                    error("widget method " .. tostring(key) .. " is not in the fake's allow-list for "
+                        .. widgetType, 2)
                 end
                 rawset(self, key, value)
                 return value
@@ -97,8 +131,9 @@ return function()
         })
     end
 
+    -- G holds the fake's definitions; the addon runs in game.G, an empty proxy over it (below).
     local G = {}
-    game.G = G
+    game.defined = G
 
     -- Plain Lua (the client has these). pcall and xpcall are left out on purpose: the addon
     -- must not use them.
@@ -176,15 +211,20 @@ return function()
     G.SlashCmdList = {}
 
     G.CreateFrame = function(frameType, name, parent, template)
-        local frame = newWidget(name or frameType)
-        frame._type, frame._parent, frame._template = frameType, parent, template
+        local frame = newWidget(name or frameType, frameType)
+        frame._parent, frame._template = parent, template
         frames[#frames + 1] = frame
-        if name then G[name] = frame end             -- recorded by __newindex as a written global
+        if name then                                  -- the client sets it, not the addon's code
+            if name:sub(1, #"SilencerForever") ~= "SilencerForever" then
+                error("CreateFrame: global frame name " .. name .. " is not SilencerForever...", 2)
+            end
+            G[name] = frame
+        end
         return frame
     end
     game.frames = frames
 
-    local tooltip = newWidget("GameTooltip")
+    local tooltip = newWidget("GameTooltip", "GameTooltip")
     G.GameTooltip = tooltip
     BEHAVIOUR.SetOwner = function(this, owner, anchor)
         if this == tooltip then
@@ -206,20 +246,35 @@ return function()
         if this == tooltip then game.tooltip.shown = false end
     end
 
-    -- The traps on the addon's globals.
-    setmetatable(G, {
+    -- The traps on the addon's globals. game.G stays empty, so every read and every write of a
+    -- global goes through these two functions: a read of a name the fake does not have raises
+    -- (except the allowed-unset ones), a write of a name the Global Constraints do not allow raises
+    -- (overwriting one of the fake's own names too), an allowed write is recorded.
+    local proxy = setmetatable({}, {
         __index = function(_, key)
-            if allowedUnset(key) then return nil end
+            local value = G[key]
+            if value ~= nil or allowedUnset(key) then return value end
             error("the code reads the global " .. tostring(key) .. ", which the fake game does not have", 2)
         end,
-        __newindex = function(t, key, value)
+        __newindex = function(_, key, value)
+            if not ALLOWED_WRITES[key] then
+                error("the code writes the global " .. tostring(key) .. ", which the addon may not write", 2)
+            end
             game.written[key] = true
-            rawset(t, key, value)
+            G[key] = value
         end,
     })
+    game.G = proxy
 
     -- The saved table as the client sets it before ADDON_LOADED (not an addon write).
-    function game.setSaved(saved) rawset(G, "SilencerForeverDB", saved) end
+    function game.setSaved(saved) G.SilencerForeverDB = saved end
+
+    -- Runs Lua source in the addon's environment, with (ADDON, game.ns), as a test-only addon file.
+    function game.run(source)
+        local chunk = assert(loadstring(source, "=game.run"))
+        setfenv(chunk, proxy)
+        return chunk(ADDON, game.ns)
+    end
 
     function game.load()
         game.ns = {}
@@ -228,7 +283,7 @@ return function()
             local path = line:match("^%s*([%w_\\/%.%-]+%.lua)%s*$")
             if path then
                 local chunk = assert(loadfile((path:gsub("\\", "/"))))
-                setfenv(chunk, G)
+                setfenv(chunk, proxy)
                 chunk(ADDON, game.ns)
             end
         end
