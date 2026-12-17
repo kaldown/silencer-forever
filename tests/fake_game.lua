@@ -6,6 +6,9 @@
 --   game.frame()                        -- runs the queued C_Timer.After callbacks
 --   game.whisper(text, sender, lineID, guid, frames) -- every CHAT_MSG_WHISPER filter, `frames` times
 --   game.slash(text)                    -- the addon's slash handler
+--   game.whisperEvent(text, sender, lineID, guid) -- the CHAT_MSG_WHISPER event itself (not the filter)
+--   game.secret()                       -- a hidden value: raises when compared, measured, joined...
+--   game.combat                         -- what InCombatLockdown() answers
 --   game.printed, game.invited, game.cvars, game.lockdown, game.active, game.players,
 --   game.tooltip, game.written, game.G (the addon's globals), game.ns
 --
@@ -32,6 +35,21 @@
 --   Frame:Show / Hide                            Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539, 687
 --   GameTooltip:SetOwner(owner, "ANCHOR_LEFT")   Blizzard_Minimap/Mainline/AddonCompartment.lua:63
 --   GameTooltip:SetText / AddLine                Blizzard_Minimap/Mainline/Minimap.lua:301, 106
+--   C_AddOns.GetAddOnMetadata(name, variable)    Blizzard_APIDocumentationGenerated/AddOnsDocumentation.lua:165-178
+--   GetBuildInfo -> six returns                  Blizzard_APIDocumentationGenerated/BuildDocumentation.lua:13-21
+--   RegionalUniqueNamesEnabled                   Blizzard_APIDocumentationGenerated/UnitDocumentation.lua:536-542
+--   UnitName(unit) -> unitName, unitServer (SecretWhenUnitNameIdentityRestricted)
+--                                                Blizzard_APIDocumentationGenerated/UnitDocumentation.lua:2489-2503
+--   canaccessvalue(value), value not nilable     Blizzard_APIDocumentationGenerated/FrameScriptDocumentation.lua:65-78
+--   InCombatLockdown                             Blizzard_APIDocumentationGenerated/RestrictedActionsDocumentation.lua:45
+--   CHAT_MSG_WHISPER payload (lineID 11th, NeverSecret)
+--                                                Blizzard_APIDocumentationGenerated/ChatInfoDocumentation.lua:2592-2617
+--   date(format)                                 Blizzard_FrameXMLUtil/GameTimeUtil.lua:78 (Lua's date)
+--   tinsert = table.insert                       Blizzard_SharedXMLBase/Compat.lua:13
+--   UISpecialFrames                              Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:21
+--   ButtonFrameTemplate_HidePortrait(frame)      Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:111
+--   ScrollUtil.RegisterScrollBoxWithScrollBar    Blizzard_SharedXML/Shared/Scroll/ScrollUtil.lua:149
+--   EventFrame (intrinsic Frame)                 Blizzard_SharedXML/Shared/Frame/EventFrame.xml:3
 
 local TOC = "SilencerForever.toc"
 local ADDON = "SilencerForever"
@@ -62,17 +80,40 @@ return function()
     --   Frame: RegisterEvent (SimpleFrameAPIDocumentation.lua:1019) - Core/Init.lua's event frame
     --   GameTooltip: SetOwner, SetText, AddLine (Blizzard_Minimap/Mainline/AddonCompartment.lua:63,
     --   Minimap.lua:301, 106) - the compartment tooltip
+    --   ScriptRegion: EnableMouse, IsShown (SimpleScriptRegionAPIDocumentation.lua:73, 568);
+    --   SetSize, SetPoint (SimpleScriptRegionResizingAPIDocumentation.lua:163, 135) - UI/Diag.lua
+    --   Frame: SetFrameStrata, SetMovable, SetClampedToScreen, RegisterForDrag, StartMoving,
+    --   StopMovingOrSizing (SimpleFrameAPIDocumentation.lua:1293, 1405, 1207, 1054, 1548, 1571)
+    --   EditBox: HighlightText (SimpleEditBoxAPIDocumentation.lua:435)
+    --   EventFrame: a Frame with a mixin (Blizzard_SharedXML/Shared/Frame/EventFrame.xml:3)
     game.methods = {
-        ScriptRegion = { SetScript = true, Show = true, Hide = true },
-        Frame = { RegisterEvent = true },
-        Button = {}, CheckButton = {}, EditBox = {}, GameTooltip = { SetOwner = true, SetText = true, AddLine = true },
-        FontString = {}, Texture = {},
+        ScriptRegion = { SetScript = true, Show = true, Hide = true, EnableMouse = true, IsShown = true,
+            SetSize = true, SetPoint = true },
+        Frame = { RegisterEvent = true, SetFrameStrata = true, SetMovable = true, SetClampedToScreen = true,
+            RegisterForDrag = true, StartMoving = true, StopMovingOrSizing = true },
+        Button = {}, CheckButton = {}, EditBox = { HighlightText = true },
+        GameTooltip = { SetOwner = true, SetText = true, AddLine = true },
+        FontString = {}, Texture = {}, EventFrame = {},
     }
     game.bases = {
         ScriptRegion = {},
         Frame = { "ScriptRegion" },
         Button = { "Frame" }, CheckButton = { "Button" }, EditBox = { "Frame" }, GameTooltip = { "Frame" },
-        FontString = { "ScriptRegion" }, Texture = { "ScriptRegion" },
+        FontString = { "ScriptRegion" }, Texture = { "ScriptRegion" }, EventFrame = { "Frame" },
+    }
+    -- Methods a template's mixin adds, per template name; CreateFrame raises for a template not here.
+    --   ButtonFrameTemplate: SetTitle (TitledPanelMixin, Blizzard_SharedXML/PortraitFrame.lua:12, by
+    --   PortraitFrameMixin :32, PortraitFrameBaseTemplate, Mainline/SharedUIPanelTemplates.xml:566,
+    --   ButtonFrameBaseTemplate :687, ButtonFrameTemplate :711, which also makes the Inset child :713)
+    --   ScrollingEditBoxTemplate: SetText, SetFocus, GetEditBox, GetScrollBox (ScrollingEditBoxMixin,
+    --   Blizzard_SharedXML/Shared/Scroll/ScrollTemplates.lua:165, 127, 123, 114); RegisterCallback
+    --   (CallbackRegistryMixin, ScrollTemplates.lua:1; Blizzard_SharedXMLBase/CallbackRegistry.lua:112)
+    --   MinimalScrollBar: nothing the addon calls (Blizzard_SharedXML/Shared/Scroll/MinimalScrollBar.xml:15)
+    game.templates = {
+        ButtonFrameTemplate = { SetTitle = true },
+        ScrollingEditBoxTemplate = { SetText = true, SetFocus = true, GetEditBox = true, GetScrollBox = true,
+            RegisterCallback = true },
+        MinimalScrollBar = {},
     }
     local function hasMethod(widgetType, key)
         local own = game.methods[widgetType]
@@ -93,20 +134,27 @@ return function()
         SetScript = function(this, script, fn) this._scripts[script] = fn end,
         Show = function(this) this._shown = true end,
         Hide = function(this) this._shown = false end,
+        IsShown = function(this) return this._shown end,
+        RegisterCallback = function(this, event, fn, owner) this._callbacks[event] = { fn = fn, owner = owner } end,
     }
 
     -- The owner's widget rule (Trader/tests/fake_game.lua:346-370), with one change: a method
     -- not in the widget type's allow-list raises. A parentKey child is taken to be a Frame until a
     -- task that builds templates says otherwise.
     local newWidget
-    newWidget = function(label, widgetType)
+    newWidget = function(label, widgetType, template)
         hasMethod(widgetType, "")                       -- raises for a type the fake does not have
-        local widget = { _label = label, _type = widgetType, _events = {}, _scripts = {}, _shown = true, _last = {} }
+        if template ~= nil and not game.templates[template] then
+            error("the fake has no template " .. tostring(template), 3)
+        end
+        local mixin = template and game.templates[template] or {}
+        local widget = { _label = label, _type = widgetType, _events = {}, _scripts = {}, _shown = true,
+            _last = {}, _callbacks = {} }
         return setmetatable(widget, {
             __index = function(self, key)
                 if type(key) == "string" and key:match("^%l") then return nil end
                 local value
-                if type(key) == "string" and hasMethod(widgetType, key) then
+                if type(key) == "string" and (hasMethod(widgetType, key) or mixin[key]) then
                     value = function(this, ...)
                         game.calls[#game.calls + 1] = { label, key, ... }
                         this._last[key] = { n = select("#", ...), ... }
@@ -131,6 +179,16 @@ return function()
         })
     end
 
+    -- ScrollingEditBoxTemplate's parts: one EditBox and one scroll box per widget.
+    BEHAVIOUR.GetEditBox = function(this)
+        this._editBox = rawget(this, "_editBox") or newWidget(this._label .. ".EditBox", "EditBox")
+        return this._editBox
+    end
+    BEHAVIOUR.GetScrollBox = function(this)
+        this._scrollBox = rawget(this, "_scrollBox") or newWidget(this._label .. ".ScrollBox", "Frame")
+        return this._scrollBox
+    end
+
     -- G holds the fake's definitions; the addon runs in game.G, an empty proxy over it (below).
     local G = {}
     game.defined = G
@@ -141,6 +199,30 @@ return function()
         "tostring", "tonumber", "error", "assert", "unpack", "setmetatable", "getmetatable",
         "rawget", "rawset", "rawequal" }) do
         G[name] = _G[name]
+    end
+    G.tinsert = table.insert
+    game.clock = "12:34:56"
+    G.date = function(format)
+        if format ~= "%H:%M:%S" then error("the fake's date knows only %H:%M:%S", 2) end
+        return game.clock
+    end
+
+    -- Hidden ("secret") values. Lua 5.1 cannot trap `==` against a string, nor a hidden value
+    -- used as a table key: a test cannot catch those two, so the code must not do them at all.
+    local hidden = setmetatable({}, { __mode = "k" })
+    function game.secret()
+        local value = newproxy(true)
+        local mt = getmetatable(value)
+        local function refuse(what) return function() error("a hidden value was " .. what, 2) end end
+        mt.__concat = refuse("joined"); mt.__len = refuse("measured"); mt.__index = refuse("indexed")
+        mt.__lt = refuse("compared"); mt.__le = refuse("compared"); mt.__tostring = refuse("turned into text")
+        mt.__call = refuse("called")
+        hidden[value] = true
+        return value
+    end
+    G.canaccessvalue = function(...)
+        if select("#", ...) == 0 or (...) == nil then error("canaccessvalue: value is not nilable", 2) end
+        return not hidden[(...)]
     end
 
     G.print = function(...)
@@ -208,10 +290,41 @@ return function()
     game.now = 1000
     G.GetServerTime = function() return game.now end
     G.GetCVar = function(name) return game.cvars[name] end
+    game.cvars.loadDeprecationFallbacks = "0"
+    game.combat = false
+    G.InCombatLockdown = function() return game.combat == true end
+    G.GetBuildInfo = function() return "1.60.1", "70938", "Dec 1 2026", 16001, "Version 1.60.1", "Release" end
+    game.regionalNames = false
+    G.RegionalUniqueNamesEnabled = function() return game.regionalNames == true end
+    game.unitName = { "Testchar" }
+    G.UnitName = function(unit)
+        if unit ~= "player" then error("the fake's UnitName knows only player", 2) end
+        return game.unitName[1], game.unitName[2]
+    end
+    G.C_AddOns = {
+        GetAddOnMetadata = function(name, variable)
+            if name ~= ADDON or variable ~= "Version" then error("GetAddOnMetadata: unexpected arguments", 2) end
+            for line in io.lines(TOC) do
+                local value = line:match("^## Version:%s*(.-)%s*$")
+                if value then return value end
+            end
+            return ""
+        end,
+    }
+    G.UISpecialFrames = {}
+    game.portraitHidden = {}
+    G.ButtonFrameTemplate_HidePortrait = function(frame) game.portraitHidden[#game.portraitHidden + 1] = frame end
+    game.scrollPairs = {}
+    G.ScrollUtil = {
+        RegisterScrollBoxWithScrollBar = function(scrollBox, scrollBar)
+            if scrollBox == nil or scrollBar == nil then error("RegisterScrollBoxWithScrollBar(box, bar)", 2) end
+            game.scrollPairs[#game.scrollPairs + 1] = { scrollBox, scrollBar }
+        end,
+    }
     G.SlashCmdList = {}
 
     G.CreateFrame = function(frameType, name, parent, template)
-        local frame = newWidget(name or frameType, frameType)
+        local frame = newWidget(name or frameType, frameType, template)
         frame._parent, frame._template = parent, template
         frames[#frames + 1] = frame
         if name then                                  -- the client sets it, not the addon's code
@@ -226,13 +339,14 @@ return function()
 
     local tooltip = newWidget("GameTooltip", "GameTooltip")
     G.GameTooltip = tooltip
+    G.UIParent = newWidget("UIParent", "Frame")
     BEHAVIOUR.SetOwner = function(this, owner, anchor)
         if this == tooltip then
             game.tooltip.owner, game.tooltip.anchor, game.tooltip.lines = owner, anchor, {}
         end
     end
     BEHAVIOUR.SetText = function(this, text)
-        if this == tooltip then game.tooltip.lines = { text } end
+        if this == tooltip then game.tooltip.lines = { text } else this._text = text end
     end
     BEHAVIOUR.AddLine = function(this, text)
         if this == tooltip then game.tooltip.lines[#game.tooltip.lines + 1] = text end
@@ -323,6 +437,10 @@ return function()
             answers[i] = hide and true or false
         end
         return answers
+    end
+
+    function game.whisperEvent(text, sender, lineID, guid)
+        game.fire("CHAT_MSG_WHISPER", text, sender, "Common", "", "", "", 0, 0, "", 7, lineID, guid, 0, false)
     end
 
     function game.slash(text)

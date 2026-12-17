@@ -23,4 +23,6 @@ Logic\Command.lua
 Logic\Text.lua
 Core\Init.lua
 Adapters\Chat.lua
+Adapters\Probe.lua
 Core\Slash.lua
+UI\Diag.lua
