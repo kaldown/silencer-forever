@@ -73,6 +73,15 @@ local function showRowTooltip(row)
     GameTooltip:Show()
 end
 
+-- A click on a row's Invite or x within this many seconds of the row taking a different entry is
+-- ignored: the second click of a double click would act on the next whisper, which slid under the
+-- cursor when the first click removed its row. 0.4 s is a guess, not measured in the game.
+local CLICK_GUARD = 0.4
+
+local function justChanged(row)
+    return row.changedAt ~= nil and GetTime() - row.changedAt < CLICK_GUARD
+end
+
 -- Regions are made once per pooled row; every fill only sets values.
 local function createRow(row)
     row.created = true
@@ -92,13 +101,17 @@ local function createRow(row)
     row.Dismiss:SetSize(DISMISS_W, BUTTON_H)
     row.Dismiss:SetPoint("RIGHT", row, "RIGHT", -PAD, 0)
     row.Dismiss:SetText("x")
-    row.Dismiss:SetScript("OnClick", function() ns.Dismiss(row.entry) end)
+    row.Dismiss:SetScript("OnClick", function()
+        if not justChanged(row) then ns.Dismiss(row.entry) end
+    end)
 
     row.Invite = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
     row.Invite:SetSize(INVITE_W, BUTTON_H)
     row.Invite:SetPoint("RIGHT", row.Dismiss, "LEFT", -BUTTON_GAP, 0)
     row.Invite:SetText(INVITE)
-    row.Invite:SetScript("OnClick", function() ns.Invite(row.entry) end)
+    row.Invite:SetScript("OnClick", function()
+        if not justChanged(row) then ns.Invite(row.entry) end
+    end)
 
     row.Message = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     row.Message:SetJustifyH("LEFT")
@@ -110,6 +123,9 @@ end
 
 local function fillRow(row, entry)
     if not row.created then createRow(row) end
+    -- Only a change from one entry to another: the same entry refilled (a new whisper arrived)
+    -- keeps its buttons live, and a row that held nothing had no button to aim at.
+    if row.entry ~= nil and row.entry ~= entry then row.changedAt = GetTime() end
     row.entry = entry
 
     if entry.class then
@@ -129,6 +145,8 @@ local function fillRow(row, entry)
     row.Message:SetPoint("LEFT", row.Name, "RIGHT", GAP, 0)
     row.Message:SetPoint("RIGHT", canInvite and row.Invite or row.Dismiss, "LEFT", -GAP, 0)
     row.Message:SetText(entry.text)
+    -- An open tooltip follows the row's new entry (as Blizzard_CooldownViewer/CooldownViewer.lua:278).
+    if GameTooltip:IsOwned(row) then showRowTooltip(row) end
 end
 
 local function setTabTitle(index, title)

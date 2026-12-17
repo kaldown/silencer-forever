@@ -18,7 +18,7 @@
 --   game.rowButton(boxName, i, key)     -- row i of the list (key nil) or its child under that key
 --   game.scrollUp(boxName), game.scrollOffset(boxName) -- the list's scroll offset, in rows
 --   game.sounds                         -- every PlaySound sound kit id
---   game.printed, game.invited, game.cvars, game.lockdown, game.active, game.players,
+--   game.printed, game.invited, game.cvars, game.lockdown, game.active, game.players, game.time,
 --   game.tooltip, game.written, game.G (the addon's globals), game.ns
 --
 -- Three traps (see the plan's Global Constraints): reading a global the fake does not define
@@ -37,6 +37,7 @@
 --   GetPlayerInfoByGUID -> localizedClass, englishClass, ... (may return nothing)
 --                                                Blizzard_APIDocumentationGenerated/PlayerScriptDocumentation.lua:837-858
 --   GetServerTime                                Blizzard_APIDocumentationGenerated/SystemTimeDocumentation.lua:30
+--   GetTime (seconds, with fractions)            Blizzard_APIDocumentationGenerated/SystemTimeDocumentation.lua:57
 --   GetCVar(name)                                Blizzard_SharedXMLBase/CvarUtil.lua:17
 --   C_Timer.After(seconds, callback)             Blizzard_APIDocumentationGenerated/UITimerDocumentation.lua:11
 --   Frame:RegisterEvent                          Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1019
@@ -468,6 +469,8 @@ return function()
     end
     game.now = 1000
     G.GetServerTime = function() return game.now end
+    game.time = 100.0                              -- GetTime(); a test moves it by hand
+    G.GetTime = function() return game.time end
     G.GetCVar = function(name) return game.cvars[name] end
     game.cvars.loadDeprecationFallbacks = "0"
     game.combat = false
