@@ -9,6 +9,9 @@
 --   game.whisperEvent(text, sender, lineID, guid) -- the CHAT_MSG_WHISPER event itself (not the filter)
 --   game.secret()                       -- a hidden value: raises when compared, measured, joined...
 --   game.combat                         -- what InCombatLockdown() answers
+--   game.isShown(name), game.textOf(name) -- a named frame's shown state; its font strings' texts
+--   game.click(name, button), game.drag(name), game.hover(name), game.leave(name) -- its scripts
+--   game.dragTo                         -- where the next drag ends (point, relativeTo, relPoint, x, y)
 --   game.printed, game.invited, game.cvars, game.lockdown, game.active, game.players,
 --   game.tooltip, game.written, game.G (the addon's globals), game.ns
 --
@@ -50,6 +53,14 @@
 --   ButtonFrameTemplate_HidePortrait(frame)      Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:111
 --   ScrollUtil.RegisterScrollBoxWithScrollBar    Blizzard_SharedXML/Shared/Scroll/ScrollUtil.lua:149
 --   EventFrame (intrinsic Frame)                 Blizzard_SharedXML/Shared/Frame/EventFrame.xml:3
+--   GREEN_FONT_COLOR / YELLOW_FONT_COLOR, color:GetRGB() (client-made ColorMixin objects)
+--                                                Blizzard_SharedXMLBase/Color.lua:23; used as
+--                                                Blizzard_Calendar/Mainline/Blizzard_Calendar.lua:2836,
+--                                                Blizzard_HousingDashboard/Blizzard_HousingDashboardHouseUpgrade.lua:331
+--   GameFontNormalSmall, GameFontHighlightSmall  Blizzard_Fonts_Shared/Shared/FontStyles.xml:56, 92
+--   GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM") Blizzard_HouseEditor/Blizzard_HouseEditorTemplates.lua:299
+--   GameTooltip:AddLine(text, 1, 1, 1, true)     Blizzard_GarrisonUI/Mainline/Blizzard_GarrisonMissionUI.lua:1021
+--   OnClick(self, button, down)                  Blizzard_PTRFeedback/Blizzard_PTRFeedback_Frames.lua:850
 
 local TOC = "SilencerForever.toc"
 local ADDON = "SilencerForever"
@@ -86,14 +97,24 @@ return function()
     --   StopMovingOrSizing (SimpleFrameAPIDocumentation.lua:1293, 1405, 1207, 1054, 1548, 1571)
     --   EditBox: HighlightText (SimpleEditBoxAPIDocumentation.lua:435)
     --   EventFrame: a Frame with a mixin (Blizzard_SharedXML/Shared/Frame/EventFrame.xml:3)
+    --   UI/Badge.lua:
+    --   ScriptRegion: ClearAllPoints, GetPoint, SetWidth, SetHeight
+    --   (SimpleScriptRegionResizingAPIDocumentation.lua:22, 65, 175, 124)
+    --   Frame: CreateTexture, CreateFontString (SimpleFrameAPIDocumentation.lua:131, 78)
+    --   Button: RegisterForClicks (SimpleButtonAPIDocumentation.lua:271)
+    --   FontString: SetText, SetTextColor, GetStringWidth (SimpleFontStringAPIDocumentation.lua:664, 675, 339)
+    --   Texture: SetTexture (SimpleTextureBaseAPIDocumentation.lua:604)
     game.methods = {
         ScriptRegion = { SetScript = true, Show = true, Hide = true, EnableMouse = true, IsShown = true,
-            SetSize = true, SetPoint = true },
+            SetSize = true, SetPoint = true, ClearAllPoints = true, GetPoint = true, SetWidth = true,
+            SetHeight = true },
         Frame = { RegisterEvent = true, SetFrameStrata = true, SetMovable = true, SetClampedToScreen = true,
-            RegisterForDrag = true, StartMoving = true, StopMovingOrSizing = true },
-        Button = {}, CheckButton = {}, EditBox = { HighlightText = true },
+            RegisterForDrag = true, StartMoving = true, StopMovingOrSizing = true, CreateTexture = true,
+            CreateFontString = true },
+        Button = { RegisterForClicks = true }, CheckButton = {}, EditBox = { HighlightText = true },
         GameTooltip = { SetOwner = true, SetText = true, AddLine = true },
-        FontString = {}, Texture = {}, EventFrame = {},
+        FontString = { SetText = true, SetTextColor = true, GetStringWidth = true },
+        Texture = { SetTexture = true }, EventFrame = {},
     }
     game.bases = {
         ScriptRegion = {},
@@ -109,12 +130,18 @@ return function()
     --   Blizzard_SharedXML/Shared/Scroll/ScrollTemplates.lua:165, 127, 123, 114); RegisterCallback
     --   (CallbackRegistryMixin, ScrollTemplates.lua:1; Blizzard_SharedXMLBase/CallbackRegistry.lua:112)
     --   MinimalScrollBar: nothing the addon calls (Blizzard_SharedXML/Shared/Scroll/MinimalScrollBar.xml:15)
+    --   TooltipBorderedFrameTemplate: nothing the addon calls (TooltipBackdropTemplateMixin,
+    --   Blizzard_SharedXML/SharedTooltipTemplates.xml:129, :111; a Button may inherit it, as
+    --   Blizzard_GlueXML/Mainline/CharacterSelect/CharacterSelectTemplates.xml:6 does)
     game.templates = {
         ButtonFrameTemplate = { SetTitle = true },
         ScrollingEditBoxTemplate = { SetText = true, SetFocus = true, GetEditBox = true, GetScrollBox = true,
             RegisterCallback = true },
         MinimalScrollBar = {},
+        TooltipBorderedFrameTemplate = {},
     }
+    -- Font objects CreateFontString may name (Blizzard_Fonts_Shared/Shared/FontStyles.xml:56, 92).
+    game.fontObjects = { GameFontNormalSmall = true, GameFontHighlightSmall = true }
     local function hasMethod(widgetType, key)
         local own = game.methods[widgetType]
         if not own then error("the fake has no widget type " .. tostring(widgetType), 3) end
@@ -149,7 +176,7 @@ return function()
         end
         local mixin = template and game.templates[template] or {}
         local widget = { _label = label, _type = widgetType, _events = {}, _scripts = {}, _shown = true,
-            _last = {}, _callbacks = {} }
+            _last = {}, _callbacks = {}, _points = {}, _fontStrings = {} }
         return setmetatable(widget, {
             __index = function(self, key)
                 if type(key) == "string" and key:match("^%l") then return nil end
@@ -188,6 +215,57 @@ return function()
         this._scrollBox = rawget(this, "_scrollBox") or newWidget(this._label .. ".ScrollBox", "Frame")
         return this._scrollBox
     end
+
+    -- Points, sizes, movement and child regions (UI/Badge.lua).
+    BEHAVIOUR.SetPoint = function(this, ...) this._points[#this._points + 1] = { ... } end
+    BEHAVIOUR.ClearAllPoints = function(this) this._points = {} end
+    BEHAVIOUR.GetPoint = function(this, index)
+        local p = this._points[index or 1]
+        if p then return unpack(p, 1, 5) end
+    end
+    BEHAVIOUR.SetWidth = function(this, w)
+        if type(w) ~= "number" then error("SetWidth(width): width must be a number", 3) end
+        this._width = w
+    end
+    BEHAVIOUR.SetHeight = function(this, h)
+        if type(h) ~= "number" then error("SetHeight(height): height must be a number", 3) end
+        this._height = h
+    end
+    BEHAVIOUR.SetMovable = function(this, movable) this._movable = movable end
+    -- The client raises on StartMoving of a frame that is not movable.
+    BEHAVIOUR.StartMoving = function(this)
+        if not this._movable then error("Frame " .. this._label .. " is not movable", 3) end
+        this._moving = true
+    end
+    -- Where the next drag ends; the client re-anchors the frame there when the move stops.
+    game.dragTo = { "TOPLEFT", nil, "BOTTOMLEFT", 300, 700 }
+    BEHAVIOUR.StopMovingOrSizing = function(this)
+        if this._moving then
+            this._moving = false
+            this._points = { { game.dragTo[1], game.dragTo[2] or game.defined.UIParent, game.dragTo[3], game.dragTo[4],
+                game.dragTo[5] } }
+        end
+    end
+    BEHAVIOUR.CreateTexture = function(this)
+        return newWidget(this._label .. ".Texture", "Texture")
+    end
+    BEHAVIOUR.CreateFontString = function(this, name, layer, fontObject)
+        if fontObject ~= nil and not game.fontObjects[fontObject] then
+            error("the fake has no font object " .. tostring(fontObject), 3)
+        end
+        local fs = newWidget(this._label .. ".FontString" .. (#this._fontStrings + 1), "FontString")
+        fs._font = fontObject
+        this._fontStrings[#this._fontStrings + 1] = fs
+        return fs
+    end
+    BEHAVIOUR.SetTextColor = function(this, r, g, b)
+        if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then
+            error("SetTextColor(r, g, b)", 3)
+        end
+        this._color = { r, g, b }
+    end
+    -- A stand-in measure: 6 units per character.
+    BEHAVIOUR.GetStringWidth = function(this) return 6 * #(this._text or "") end
 
     -- G holds the fake's definitions; the addon runs in game.G, an empty proxy over it (below).
     local G = {}
@@ -322,6 +400,11 @@ return function()
         end,
     }
     G.SlashCmdList = {}
+    local function color(r, g, b)
+        return { r = r, g = g, b = b, GetRGB = function(self) return self.r, self.g, self.b end }
+    end
+    G.GREEN_FONT_COLOR = color(0.1, 1, 0.1)
+    G.YELLOW_FONT_COLOR = color(1, 1, 0)
 
     G.CreateFrame = function(frameType, name, parent, template)
         local frame = newWidget(name or frameType, frameType, template)
@@ -448,6 +531,32 @@ return function()
         if not handler then error("no slash handler SILENCERFOREVER", 2) end
         handler(text, nil)
     end
+
+    -- A named frame (G[name]); raises when there is none.
+    local function named(name)
+        local f = rawget(G, name)
+        if not f then error("no frame named " .. tostring(name), 3) end
+        return f
+    end
+    function game.isShown(name) return named(name)._shown == true end
+    -- The texts set on a frame's font strings, in the order the font strings were made.
+    function game.textOf(name)
+        local texts = {}
+        for i, fs in ipairs(named(name)._fontStrings) do texts[i] = fs._text end
+        return texts
+    end
+    local function script(f, which, ...)
+        local fn = f._scripts[which]
+        if fn then fn(f, ...) end
+    end
+    function game.click(name, button) script(named(name), "OnClick", button or "LeftButton", false) end
+    function game.drag(name)
+        local f = named(name)
+        script(f, "OnDragStart", "LeftButton")
+        script(f, "OnDragStop")
+    end
+    function game.hover(name) script(named(name), "OnEnter", true) end
+    function game.leave(name) script(named(name), "OnLeave", true) end
 
     -- Helpers for tests.
     function game.printedHas(fragment)
