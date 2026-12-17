@@ -17,3 +17,7 @@ Logic\Match.lua
 Logic\Router.lua
 Logic\Lists.lua
 Logic\Settings.lua
+Logic\Lock.lua
+Logic\Intake.lua
+Logic\Command.lua
+Logic\Text.lua

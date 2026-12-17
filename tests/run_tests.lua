@@ -28,6 +28,10 @@ dofile("tests/test_match.lua")
 dofile("tests/test_router.lua")
 dofile("tests/test_lists.lua")
 dofile("tests/test_settings.lua")
+dofile("tests/test_lock.lua")
+dofile("tests/test_intake.lua")
+dofile("tests/test_command.lua")
+dofile("tests/test_text.lua")
 
 -- Every .lua path listed in the TOC exists and parses.
 test("TOC: every listed Lua file exists and parses", function()

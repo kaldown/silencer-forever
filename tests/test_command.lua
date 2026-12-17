@@ -1,0 +1,17 @@
+local ns = {}
+loadAddonFile("Logic/Command.lua", ns)
+local function P(m, v, a, label)
+    local gv, ga = ns.Command.Parse(m)
+    eq(gv, v, label or tostring(m)); eq(ga, a, (label or tostring(m)) .. " arg")
+end
+test("Command: parse table", function()
+    P("", "window"); P("ON", "on"); P("off", "off")
+    P("match Help Me", "match", "Help Me"); P("keyword x", "match", "x"); P("match", "help")
+    P("words add Gold", "words-add", "Gold"); P("words remove gold", "words-remove", "gold")
+    P("words list", "words-list"); P("words clear", "words-clear")
+    P("words", "words-help"); P("words add", "words-help"); P("words remove", "words-help")
+    P("block", "block"); P("status", "status"); P("clear", "clear"); P("diag", "diag")
+    P("nonsense", "help"); P("  Match   Hi There  ", "match", "Hi There"); P("   ", "window")
+    P("WORDS ADD Gold Coins", "words-add", "Gold Coins")
+end)
+test("Command: non-string is window", function() P(nil, "window") end)
