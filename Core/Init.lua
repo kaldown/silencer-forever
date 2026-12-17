@@ -123,6 +123,12 @@ end)
 
 ns.RegisterEvent("PLAYER_ENTERING_WORLD", function()
     ns.lock:Reset()
+    -- Seed the event-tracked states from the client: the polled answer is false during any later
+    -- ADDON_RESTRICTION_STATE_CHANGED (RestrictedActionsDocumentation.lua:58), and this event is not
+    -- inside that dispatch.
+    for _, name in ipairs(ns.Lock.TYPES) do
+        ns.lock:OnEvent(name, C_RestrictedActions.IsAddOnRestrictionActive(Enum.AddOnRestrictionType[name]))
+    end
     ns.Fire("STATE_CHANGED")
 end)
 

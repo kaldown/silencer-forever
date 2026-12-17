@@ -245,6 +245,21 @@ test("wiring: restriction events pause and resume", function()
     eq(ns.Status(), "OFF")
 end)
 
+test("wiring: entering the world during a boss fight stays paused through a restriction event", function()
+    local game, ns = started()
+    on(game)
+    game.active.Encounter = true                   -- a /reload inside a boss fight
+    game.fire("PLAYER_ENTERING_WORLD")
+    eq(ns.Status(), "PAUSED", "after entering the world")
+    -- The client answers false during dispatch of ADDON_RESTRICTION_STATE_CHANGED
+    -- (RestrictedActionsDocumentation.lua:58).
+    game.active.Encounter = false
+    game.fire("ADDON_RESTRICTION_STATE_CHANGED", 0, 2)   -- Combat, at a pull
+    eq(ns.Status(), "PAUSED", "still paused")
+    game.fire("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)   -- the encounter ends
+    eq(ns.Status(), "ON", "on after the encounter")
+end)
+
 test("wiring: STATE_CHANGED on restriction and enable", function()
     local game, ns = started()
     local fired = 0
