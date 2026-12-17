@@ -232,6 +232,14 @@ test("diag: /sil diag opens one reused window with the probe's text, selected", 
     eq(f._shown, false, "ESC in the edit box")
 end)
 
+test("diag: the window keeps no place in the client's layout cache", function()
+    local game = started()
+    game.slash("diag")
+    local f = game.defined.SilencerForeverDiagFrame
+    eq(f._last.SetDontSavePosition ~= nil, true, "called")
+    eq(f._last.SetDontSavePosition[1], true, "no layout-cache position")
+end)
+
 test("diag: ShowText shows any title and lines", function()
     local game, ns = started()
     ns.ShowText("Other", { "a", "b" })

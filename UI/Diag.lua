@@ -11,6 +11,8 @@ local hiddenByCombat = false
 
 local function buildWindow()
     local f = CreateFrame("Frame", WINDOW_NAME, UIParent, "ButtonFrameTemplate")
+    -- Opened centred every time: the client's layout cache must not keep a place for it.
+    f:SetDontSavePosition(true)
     f:SetSize(640, 480)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
