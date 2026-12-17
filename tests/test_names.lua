@@ -1,0 +1,11 @@
+local ns = loadAddonFile("Logic/Names.lua", {})
+local Key = ns.Names.Key
+test("Names: spaced form is kept", function() eq(Key("Annabel Lee"), "Annabel Lee") end)
+test("Names: link form becomes the spaced form", function() eq(Key("Annabel-Lee"), "Annabel Lee") end)
+test("Names: ends trimmed, runs of spaces folded", function() eq(Key("  Annabel   Lee "), "Annabel Lee") end)
+test("Names: a single name is kept", function() eq(Key("Bran"), "Bran") end)
+test("Names: a dash next to a space is left alone", function() eq(Key("Anna-Lee Smith"), "Anna-Lee Smith") end)
+test("Names: more than one dash is left alone", function() eq(Key("A-B-C"), "A-B-C") end)
+test("Names: nothing usable gives nil", function()
+    eq(Key(nil), nil); eq(Key(""), nil); eq(Key("   "), nil); eq(Key(42), nil); eq(Key({}), nil)
+end)

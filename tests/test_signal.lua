@@ -1,0 +1,11 @@
+local ns = loadAddonFile("Logic/Signal.lua", {})
+test("Signal: fires registered functions in order with the arguments", function()
+    local got = {}
+    ns.On("X", function(a, b) got[#got + 1] = "1:" .. a .. b end)
+    ns.On("X", function(a, b) got[#got + 1] = "2:" .. a .. b end)
+    ns.Fire("X", "p", "q")
+    eq(table.concat(got, ","), "1:pq,2:pq")
+end)
+test("Signal: firing a name nobody registered does nothing", function()
+    ns.Fire("NOBODY", 1)
+end)

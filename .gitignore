@@ -1,0 +1,20 @@
+# Local development files
+.claude/
+CLAUDE.md
+**/PROMPT*.md
+**/*-design.md
+**/*-impl.md
+**/*-brainstorm.md
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Packager output
+.release/
