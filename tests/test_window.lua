@@ -321,6 +321,25 @@ test("window: combat hides it and brings it back; no show in combat", function()
     eq(game.isShown(FRAME), false, "stays closed when it was closed")
 end)
 
+test("window: a refused show or toggle in combat says so; hide and the combat close do not", function()
+    local game, ns = open()
+    local said = ns.Text.NotInCombat()
+    local function count()
+        local n = 0
+        for _, line in ipairs(game.printed) do if line:find(said, 1, true) then n = n + 1 end end
+        return n
+    end
+    game.fire("PLAYER_REGEN_DISABLED")
+    game.combat = true
+    eq(count(), 0, "the combat close is silent")
+    ns.HideWindow()
+    eq(count(), 0, "hide is silent")
+    game.slash("")
+    eq(count(), 1, "toggle says so")
+    ns.ShowWindow()
+    eq(count(), 2, "show says so")
+end)
+
 test("window: in combat /sil does not build or show it", function()
     local game = loggedIn()
     game.fire("PLAYER_REGEN_DISABLED")

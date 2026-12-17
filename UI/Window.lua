@@ -324,8 +324,16 @@ function Window.OnTab(fn)
     if f then fn(currentTab) end
 end
 
+-- A show refused in combat says so (a badge click mid-fight must not look broken); a hide stays
+-- silent.
+local function refusedInCombat()
+    if not InCombatLockdown() then return false end
+    ns.Print(Text.NotInCombat())
+    return true
+end
+
 function ns.ShowWindow()
-    if InCombatLockdown() then return end
+    if refusedInCombat() then return end
     if not f then build() end
     hiddenByCombat = false
     f:Show()
@@ -338,7 +346,7 @@ function ns.HideWindow()
 end
 
 function ns.ToggleWindow()
-    if InCombatLockdown() then return end
+    if refusedInCombat() then return end
     if Window.IsShown() then ns.HideWindow() else ns.ShowWindow() end
 end
 
