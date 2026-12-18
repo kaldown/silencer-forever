@@ -10,6 +10,7 @@
 ## AddonCompartmentFuncOnEnter: SilencerForever_OnCompartmentEnter
 ## AddonCompartmentFuncOnLeave: SilencerForever_OnCompartmentLeave
 ## X-License: All Rights Reserved
+## X-Curse-Project-ID: 1884847
 
 Logic\Signal.lua
 Logic\Names.lua
