@@ -1,0 +1,23 @@
+package-as: SilencerForever
+license-output: LICENSE
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - .git
+  - .github
+  - .gitignore
+  - .pkgmeta
+  - docs
+  - tests
+  - screenshots
+  - Makefile
+  - "*.md"
+  - "*.png"
+  - .DS_Store
+  - .idea
+  - .vscode
+
+enable-nolib-creation: no
