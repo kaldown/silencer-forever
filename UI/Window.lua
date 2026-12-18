@@ -15,7 +15,7 @@ local LISTS = { "matched", "silenced", "blocked" }   -- tabs 1-3; tab 4 is Optio
 local OPTIONS_TAB = 4
 
 -- Sizes and places. Taken from Blizzard's source where a file is named; the rest are guesses.
-local WIDTH, HEIGHT = 420, 460           -- the plan's guess
+local WIDTH, HEIGHT = 420, 460           -- a guess, not yet seen in the game
 -- The header row starts at the title's own left edge in portrait mode (TitleContainer TOPLEFT 58,
 -- Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:106, .xml:597-600), at the addon list's
 -- control row height (its dropdown TOPLEFT 12,-30, Blizzard_AddOnList/AddonList.xml:126-130).
@@ -29,11 +29,11 @@ local LABEL_GAP = 8                      -- guess; the box's left art starts 5 p
 -- others (SharedUIPanelTemplates.lua:558-563).
 local TAB_X, TAB_Y = 11, 2
 -- The list inside the inset, with the scroll bar to its right, as the diagnostics window places
--- its text (UI/Diag.lua; the plan's guess there too).
+-- its text (UI/Diag.lua; a guess there too).
 local LIST_PAD, BAR_ROOM, BAR_GAP = 6, 22, 6
-local ROW_H = 28                         -- the plan's guess
-local PAD, ICON_SIZE, NAME_W, GAP = 4, 18, 110, 6               -- the plan's 18 and 110; gaps a guess
-local INVITE_W, DISMISS_W, BUTTON_H, BUTTON_GAP = 56, 22, 20, 2 -- the plan's sizes; the gap a guess
+local ROW_H = 28                         -- a guess, not yet seen in the game
+local PAD, ICON_SIZE, NAME_W, GAP = 4, 18, 110, 6               -- guesses, not yet seen in the game
+local INVITE_W, DISMISS_W, BUTTON_H, BUTTON_GAP = 56, 22, 20, 2 -- guesses, not yet seen in the game
 
 local f                       -- the frame, built on first show
 local currentTab = 1

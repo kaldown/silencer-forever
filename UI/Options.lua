@@ -11,7 +11,7 @@ local NAME = "SilencerForeverOptions"
 
 -- Sizes and places. Taken from Blizzard's source where a file is named; the rest are guesses.
 local PAD = 10                           -- guess: the panel's inner margin
-local CLASS_SIZE, CLASS_GAP = 24, 4      -- the plan's 24; the gap a guess
+local CLASS_SIZE, CLASS_GAP = 24, 4      -- guesses, not yet seen in the game
 local LABEL_GAP = 6                      -- guess: label to the class row
 local CHECK_X, CHECK_Y = -4, -8          -- guess: the 32x32 check art has room around the box
 local CHECK_STEP = 4                     -- guess: the second checkbox under the first
@@ -22,9 +22,9 @@ local BOX_ART = 5
 local BOX_X, BOX_Y, BOX_W = BOX_ART - CHECK_X, -6, 160   -- y and width guesses
 local ADD_W, ADD_GAP = 60, 8             -- guesses
 local LIST_Y, BAR_ROOM, BAR_GAP = -8, 22, 6   -- the window list's 22 and 6 (UI/Window.lua); LIST_Y a guess
-local ROW_H = 20                         -- the plan's extent
-local ROW_PAD, X_W, X_H = 4, 20, 18      -- the plan's 20x18; the pad as the window's rows
-local BLOCKED_R, BLOCKED_G, BLOCKED_B = 0.6, 0.2, 0.2   -- the plan's colour for a blocked class
+local ROW_H = 20                         -- a guess, not yet seen in the game
+local ROW_PAD, X_W, X_H = 4, 20, 18      -- a guess; the pad as the window's rows
+local BLOCKED_R, BLOCKED_G, BLOCKED_B = 0.6, 0.2, 0.2   -- a guess: the colour of a blocked class
 
 local panel                   -- built on the first selection of tab 4
 

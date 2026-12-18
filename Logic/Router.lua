@@ -3,7 +3,7 @@ local ADDON_NAME, ns = ...
 local Router = {}
 ns.Router = Router
 
--- Which list a whisper goes to (design 5.1).
+-- Which list a whisper goes to.
 -- Returns "matched" | "silenced" | "blocked" | nil (leave the whisper alone), and
 -- info = { classBlocked = boolean, words = array|nil }.
 function Router.Route(text, class, s)

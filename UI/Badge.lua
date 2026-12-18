@@ -1,7 +1,7 @@
 local ADDON_NAME, ns = ...
 
 -- The "it is on" sign: shown exactly while the filter is on, so it is never left on by mistake.
--- It stays in combat (design 5.5): a plain button with nothing protected in it.
+-- It stays in combat: a plain button with nothing protected in it.
 
 local Text = ns.Text
 
@@ -10,7 +10,7 @@ ns.Badge = Badge
 
 local BADGE_NAME = "SilencerForeverBadge"
 local ICON = "Interface\\Icons\\Spell_Holy_Silence"   -- the TOC's IconTexture
--- The plan's sizes, not taken from a Blizzard frame and not yet seen in the game.
+-- Guesses, not taken from a Blizzard frame and not yet seen in the game.
 local ICON_SIZE, PAD, GAP, HEIGHT = 16, 8, 6, 24
 local DEFAULT_PLACE = { point = "TOP", relPoint = "TOP", x = 0, y = -140 }
 

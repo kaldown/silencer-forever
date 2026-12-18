@@ -21,7 +21,7 @@
 --   game.printed, game.invited, game.cvars, game.lockdown, game.active, game.players, game.time,
 --   game.tooltip, game.written, game.G (the addon's globals), game.ns
 --
--- Three traps (see the plan's Global Constraints): reading a global the fake does not define
+-- Three traps (the addon's allowed globals, ALLOWED_WRITES below): reading a global the fake does not define
 -- raises; calling a widget method not in its type's list (game.methods, game.bases) raises;
 -- writing a global the addon may not write raises, and the allowed writes are recorded in
 -- game.written. Addon files run with game.G, an empty proxy over the fake's definitions
@@ -101,7 +101,7 @@
 local TOC = "SilencerForever.toc"
 local ADDON = "SilencerForever"
 
--- Globals the addon may write (the plan's Global Constraints). SlashCmdList.SILENCERFOREVER is a
+-- Globals the addon may write (the addon's allowed globals). SlashCmdList.SILENCERFOREVER is a
 -- field write, and a named frame is set by CreateFrame itself.
 local ALLOWED_WRITES = {
     SilencerForeverDB = true, SLASH_SILENCERFOREVER1 = true, SLASH_SILENCERFOREVER2 = true,
@@ -671,7 +671,7 @@ return function()
 
     -- The traps on the addon's globals. game.G stays empty, so every read and every write of a
     -- global goes through these two functions: a read of a name the fake does not have raises
-    -- (except the allowed-unset ones), a write of a name the Global Constraints do not allow raises
+    -- (except the allowed-unset ones), a write of a name not in ALLOWED_WRITES raises
     -- (overwriting one of the fake's own names too), an allowed write is recorded.
     local proxy = setmetatable({}, {
         __index = function(_, key)
